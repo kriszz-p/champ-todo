@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1D9E75" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Champ" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+  <title>Champ To-Do</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #ffffff; --bg2: #f5f5f3; --bg3: #ebebea;
+      --txt: #1a1a1a; --txt2: #6b6b6b; --txt3: #aaaaaa;
+      --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+      --green: #1D9E75; --green-dark: #3B6D11;
+      --red: #E24B4A; --amber: #EF9F27;
+      --radius: 12px; --radius-sm: 8px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1e; --bg2: #2c2c2e; --bg3: #3a3a3c;
+        --txt: #f2f2f7; --txt2: #aeaeb2; --txt3: #636366;
+        --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+      }
+    }
+    html, body { height: 100%; background: var(--bg); color: var(--txt); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    body { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; min-height: 100dvh; }
+
+    .header {
+      padding: calc(var(--safe-top) + 1rem) 1rem 0.5rem;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      position: sticky; top: 0; background: var(--bg); z-index: 10;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .greeting-sub { font-size: 12px; color: var(--txt3); letter-spacing: 0.03em; }
+    .greeting-name { font-size: 22px; font-weight: 600; color: var(--txt); margin-top: 1px; }
+    .notif-btn {
+      background: var(--bg2); border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm); padding: 7px 12px;
+      font-size: 13px; color: var(--txt2); cursor: pointer;
+      display: flex; align-items: center; gap: 5px; margin-top: 4px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .notif-btn.on { border-color: var(--green); color: var(--green); background: #E1F5EE; }
+    @media (prefers-color-scheme: dark) { .notif-btn.on { background: #0a3d2e; } }
+
+    .tabs {
+      display: flex; gap: 4px; padding: 0.75rem 1rem 0;
+      background: var(--bg); position: sticky; top: 72px; z-index: 9;
+    }
+    .tab {
+      flex: 1; padding: 8px 0; text-align: center; font-size: 14px; font-weight: 500;
+      border-radius: var(--radius-sm); border: 0.5px solid transparent;
+      cursor: pointer; color: var(--txt2); background: transparent;
+      -webkit-tap-highlight-color: transparent; transition: all 0.15s;
+    }
+    .tab.active { background: var(--bg); border-color: var(--border2); color: var(--txt); }
+
+    .scroll-area { flex: 1; overflow-y: auto; padding-bottom: calc(var(--safe-bot) + 1rem); }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .progress-card {
+      margin: 0.75rem 1rem 0;
+      background: var(--bg); border: 0.5px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem;
+    }
+    .progress-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
+    .percent-big { font-size: 42px; font-weight: 700; color: var(--txt); line-height: 1; }
+    .done-sub { font-size: 13px; color: var(--txt2); margin-top: 4px; }
+    .status-badge { font-size: 12px; padding: 5px 11px; border-radius: 20px; font-weight: 600; }
+    .s-perfect { background: #EAF3DE; color: #3B6D11; }
+    .s-good    { background: #E1F5EE; color: #0F6E56; }
+    .s-mid     { background: #FAEEDA; color: #854F0B; }
+    .s-low     { background: #FCEBEB; color: #A32D2D; }
+    @media (prefers-color-scheme: dark) {
+      .s-perfect { background: #1a3a0a; color: #7dc554; }
+      .s-good    { background: #0a3d2e; color: #3fcfa0; }
+      .s-mid     { background: #3d2a0a; color: #f0b04a; }
+      .s-low     { background: #3d0a0a; color: #f07070; }
+    }
+
+    .bar-wrap { height: 10px; background: var(--bg2); border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--green); transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+
+    .stats-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+    .stat-box { background: var(--bg2); border-radius: var(--radius-sm); padding: 0.65rem; text-align: center; }
+    .stat-val { font-size: 20px; font-weight: 600; color: var(--txt); }
+    .stat-lbl { font-size: 11px; color: var(--txt3); margin-top: 2px; }
+
+    .section-label {
+      font-size: 11px; font-weight: 600; color: var(--txt3);
+      letter-spacing: 0.07em; text-transform: uppercase;
+      padding: 0 1rem; margin: 1.25rem 0 0.5rem;
+    }
+
+    .add-row { display: flex; gap: 8px; padding: 0 1rem; margin-bottom: 0.75rem; }
+    .add-row input {
+      flex: 1; font-size: 16px; padding: 0 14px; height: 44px;
+      border-radius: var(--radius-sm); border: 0.5px solid var(--border2);
+      background: var(--bg); color: var(--txt); outline: none;
+    }
+    .add-row input:focus { box-shadow: 0 0 0 2px var(--green); }
+    .add-row select {
+      height: 44px; border-radius: var(--radius-sm); border: 0.5px solid var(--border2);
+      background: var(--bg); color: var(--txt2); font-size: 18px; padding: 0 6px; outline: none;
+    }
+    .add-btn {
+      width: 44px; height: 44px; border-radius: var(--radius-sm); border: none;
+      background: var(--green); color: #fff; font-size: 24px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; -webkit-tap-highlight-color: transparent;
+    }
+    .add-btn:active { opacity: 0.8; transform: scale(0.96); }
+
+    .todo-list { padding: 0 1rem; display: flex; flex-direction: column; gap: 8px; }
+    .todo-item {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg); border: 0.5px solid var(--border);
+      border-radius: var(--radius); padding: 0.85rem 1rem;
+      transition: opacity 0.3s;
+    }
+    .todo-item.done { opacity: 0.45; }
+    .todo-item.done .todo-text { text-decoration: line-through; color: var(--txt3); }
+    .check-btn {
+      width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--border2);
+      background: transparent; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; color: transparent; font-size: 15px;
+      transition: all 0.2s; -webkit-tap-highlight-color: transparent;
+    }
+    .check-btn.checked { background: var(--green); border-color: var(--green); color: #fff; }
+    .todo-info { flex: 1; min-width: 0; }
+    .todo-text { font-size: 16px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .todo-pts { font-size: 11px; color: var(--txt3); margin-top: 2px; }
+    .priority-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .p-high { background: var(--red); } .p-mid { background: var(--amber); } .p-low { background: var(--green); }
+    .del-btn { background: transparent; border: none; color: var(--txt3); cursor: pointer; font-size: 18px; padding: 4px; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
+    .del-btn:active { color: var(--red); }
+    .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--txt3); font-size: 15px; }
+
+    .week-grid { padding: 0 1rem; display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; }
+    .day-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .day-name { font-size: 10px; color: var(--txt3); }
+    .day-bar-wrap { width: 100%; height: 80px; background: var(--bg2); border-radius: 6px; overflow: hidden; display: flex; align-items: flex-end; }
+    .day-bar-inner { width: 100%; transition: height 0.4s; }
+    .day-pct { font-size: 10px; font-weight: 600; color: var(--txt2); }
+    .day-cell.today .day-name, .day-cell.today .day-pct { color: var(--green); }
+
+    .period-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+    .period-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+    .period-row:last-child { border-bottom: none; }
+    .period-label { font-size: 14px; color: var(--txt2); }
+    .period-val { font-size: 14px; font-weight: 600; color: var(--txt); }
+
+    .month-grid { padding: 0 1rem; display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; }
+    .month-day { aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; }
+    .month-day.no-data { background: var(--bg2); color: var(--txt3); }
+    .month-day.has-data { color: #fff; }
+    .month-day.future { background: transparent; color: var(--txt3); opacity: 0.25; }
+    .month-day.today-cell { outline: 2px solid var(--green); outline-offset: 1px; }
+    .month-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 0.5rem 1rem 0; font-size: 11px; color: var(--txt3); align-items: center; }
+    .legend-sw { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="greeting-sub" id="time-greeting"></div>
+    <div class="greeting-name" id="champ-name">Hey, Champ! 💪</div>
+  </div>
+  <button class="notif-btn" id="notif-btn">
+    <i class="ti ti-bell"></i>
+    <span id="notif-label">Alarm an</span>
+  </button>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="today">Heute</button>
+  <button class="tab" data-tab="week">Woche</button>
+  <button class="tab" data-tab="month">Monat</button>
+</div>
+
+<div class="scroll-area">
+
+  <div id="view-today" class="view active">
+    <div class="progress-card">
+      <div class="progress-top">
+        <div>
+          <div class="percent-big" id="pct-num">0%</div>
+          <div class="done-sub" id="done-count">0 von 0 erledigt</div>
+        </div>
+        <div class="status-badge s-low" id="status-badge">Starte durch!</div>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" id="prog-bar" style="width:0%"></div></div>
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-val" id="pts-today">0</div><div class="stat-lbl">Heute</div></div>
+        <div class="stat-box"><div class="stat-val" id="pts-total">0</div><div class="stat-lbl">Gesamt</div></div>
+        <div class="stat-box"><div class="stat-val" id="level-disp">1</div><div class="stat-lbl">Level</div></div>
+      </div>
+    </div>
+
+    <div class="section-label">Aufgabe hinzufügen</div>
+    <div class="add-row">
+      <input type="text" id="task-input" placeholder="Neue Aufgabe..." maxlength="60" />
+      <select id="prio-select" title="Priorität">
+        <option value="high">🔴</option>
+        <option value="mid" selected>🟡</option>
+        <option value="low">🟢</option>
+      </select>
+      <button class="add-btn" id="add-btn" aria-label="Hinzufügen"><i class="ti ti-plus"></i></button>
+    </div>
+
+    <div class="section-label">Aufgaben</div>
+    <div class="todo-list" id="todo-list"></div>
+  </div>
+
+  <div id="view-week" class="view">
+    <div style="margin:0.75rem 1rem 0.75rem; background:var(--bg); border:0.5px solid var(--border); border-radius:var(--radius); padding:1rem 1.25rem;">
+      <div style="font-size:13px;color:var(--txt2);margin-bottom:2px;">Ø Produktivität diese Woche</div>
+      <div style="font-size:32px;font-weight:700;" id="week-avg">–</div>
+    </div>
+    <div class="week-grid" id="week-grid"></div>
+    <div style="margin:0.75rem 1rem 0;"><div class="period-card" id="week-summary"></div></div>
+  </div>
+
+  <div id="view-month" class="view">
+    <div style="margin:0.75rem 1rem 0.75rem; background:var(--bg); border:0.5px solid var(--border); border-radius:var(--radius); padding:1rem 1.25rem;">
+      <div style="font-size:13px;color:var(--txt2);margin-bottom:2px;" id="month-title">Ø Produktivität diesen Monat</div>
+      <div style="font-size:32px;font-weight:700;" id="month-avg">–</div>
+    </div>
+    <div class="section-label" id="month-name-lbl"></div>
+    <div style="padding:0 1rem;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:6px;">
+      <div style="font-size:10px;color:var(--txt3);text-align:center">Mo</div><div style="font-size:10px;color:var(--txt3);text-align:center">Di</div>
+      <div style="font-size:10px;color:var(--txt3);text-align:center">Mi</div><div style="font-size:10px;color:var(--txt3);text-align:center">Do</div>
+      <div style="font-size:10px;color:var(--txt3);text-align:center">Fr</div><div style="font-size:10px;color:var(--txt3);text-align:center">Sa</div>
+      <div style="font-size:10px;color:var(--txt3);text-align:center">So</div>
+    </div>
+    <div class="month-grid" id="month-grid"></div>
+    <div class="month-legend">
+      <div class="legend-sw" style="background:var(--bg2)"></div> Kein Eintrag
+      <div class="legend-sw" style="background:#E24B4A"></div> &lt;50%
+      <div class="legend-sw" style="background:#EF9F27"></div> 50–79%
+      <div class="legend-sw" style="background:#1D9E75"></div> 80–99%
+      <div class="legend-sw" style="background:#3B6D11"></div> 100%
+    </div>
+    <div style="margin:0.75rem 1rem 0;"><div class="period-card" id="month-summary"></div></div>
+  </div>
+
+</div>
+
+<script>
+const MAIN_KEY  = 'tdg_main_v2';
+const HIST_KEY  = 'tdg_hist_v2';
+const TOTAL_KEY = 'tdg_total_v2';
+const NOTIF_KEY = 'tdg_notif_v2';
+
+function pts(p) { return p==='high'?30:p==='mid'?20:10; }
+function level(t) { return Math.floor(t/100)+1; }
+function pctColor(p) {
+  if (!p && p!==0) return 'var(--bg2)';
+  if (p===0) return 'var(--bg2)';
+  if (p<50) return '#E24B4A'; if (p<80) return '#EF9F27';
+  if (p<100) return '#1D9E75'; return '#3B6D11';
+}
+
+const now = new Date();
+const todayKey = now.toDateString();
+
+let history = JSON.parse(localStorage.getItem(HIST_KEY)||'{}');
+let state   = JSON.parse(localStorage.getItem(MAIN_KEY)||'null')||{todos:[],date:''};
+let totalPts = parseInt(localStorage.getItem(TOTAL_KEY)||'0');
+let notifOn  = localStorage.getItem(NOTIF_KEY)==='1';
+
+if (state.date && state.date!==todayKey) {
+  const earned = state.todos.filter(t=>t.done).reduce((s,t)=>s+pts(t.prio),0);
+  const maxE   = state.todos.reduce((s,t)=>s+pts(t.prio),0);
+  history[state.date] = state.todos.length===0 ? 0 : Math.round((earned/maxE)*100);
+  totalPts += earned;
+  localStorage.setItem(HIST_KEY,JSON.stringify(history));
+  localStorage.setItem(TOTAL_KEY,totalPts);
+  state = {todos:[],date:todayKey};
+  save();
+}
+if (!state.date) { state.date=todayKey; save(); }
+
+function save() { localStorage.setItem(MAIN_KEY,JSON.stringify(state)); }
+function saveHist() { localStorage.setItem(HIST_KEY,JSON.stringify(history)); }
+
+function todayPct() {
+  const earned = state.todos.filter(t=>t.done).reduce((s,t)=>s+pts(t.prio),0);
+  const maxE   = state.todos.reduce((s,t)=>s+pts(t.prio),0);
+  return state.todos.length===0 ? null : Math.round((earned/maxE)*100);
+}
+
+const greetings = ['Guten Morgen','Guten Nachmittag','Guten Abend'];
+const h = now.getHours();
+document.getElementById('time-greeting').textContent = (h<12?greetings[0]:h<17?greetings[1]:greetings[2]) + ',';
+
+const motiveMsgs = [
+  "Möchtest du wie der Durchschnitt enden? 😤",
+  "Mach deine Aufgaben, Champ — du bist besser als das! 💪",
+  "So wirst du niemals was erreichen. Beweg dich! 🔥",
+  "Andere arbeiten gerade, während du dich entspannst. ⚡",
+  "Deine Ziele warten nicht. Du schon? 🎯",
+  "Ein Champion gibt nicht auf — erledige deine Tasks! 🏆",
+  "Der Unterschied zwischen Gut und Großartig: Konsequenz. 💎"
+];
+
+function renderToday() {
+  const todos = state.todos;
+  const earned = todos.filter(t=>t.done).reduce((s,t)=>s+pts(t.prio),0);
+  const maxE   = todos.reduce((s,t)=>s+pts(t.prio),0);
+  const pct    = todos.length===0 ? 0 : Math.round((earned/maxE)*100);
+  const done   = todos.filter(t=>t.done).length;
+
+  document.getElementById('pct-num').textContent = pct+'%';
+  document.getElementById('done-count').textContent = done+' von '+todos.length+' erledigt';
+  document.getElementById('prog-bar').style.width = pct+'%';
+  document.getElementById('prog-bar').style.background = pctColor(todos.length?pct:null);
+  document.getElementById('pts-today').textContent = earned;
+  document.getElementById('pts-total').textContent = totalPts+earned;
+  document.getElementById('level-disp').textContent = level(totalPts+earned);
+
+  const badge = document.getElementById('status-badge');
+  if (pct===100) { badge.className='status-badge s-perfect'; badge.textContent='100% Champ! 🏆'; }
+  else if (pct>=80) { badge.className='status-badge s-good'; badge.textContent='Stark dabei!'; }
+  else if (pct>=50) { badge.className='status-badge s-mid'; badge.textContent='Auf Kurs!'; }
+  else { badge.className='status-badge s-low'; badge.textContent=todos.length?'Weitermachen!':'Starte durch!'; }
+
+  const list = document.getElementById('todo-list');
+  if (!todos.length) {
+    list.innerHTML='<div class="empty-state"><i class="ti ti-checkbox" style="font-size:36px;display:block;margin:0 auto 10px;"></i>Noch keine Aufgaben.<br>Los geht\'s, Champ!</div>';
+    return;
+  }
+  list.innerHTML='';
+  [...todos].sort((a,b)=>{
+    const o={high:0,mid:1,low:2};
+    if(a.done!==b.done) return a.done?1:-1;
+    return o[a.prio]-o[b.prio];
+  }).forEach(todo=>{
+    const ri=state.todos.indexOf(todo);
+    const d=document.createElement('div');
+    d.className='todo-item'+(todo.done?' done':'');
+    d.innerHTML=`
+      <button class="check-btn${todo.done?' checked':''}" data-idx="${ri}">
+        ${todo.done?'<i class="ti ti-check"></i>':''}
+      </button>
+      <div class="priority-dot p-${todo.prio}"></div>
+      <div class="todo-info">
+        <div class="todo-text">${escHtml(todo.text)}</div>
+        <div class="todo-pts">+${pts(todo.prio)} Punkte${todo.done?' · Verdient! ✓':''}</div>
+      </div>
+      <button class="del-btn" data-del="${ri}"><i class="ti ti-trash"></i></button>
+    `;
+    list.appendChild(d);
+  });
+  list.querySelectorAll('.check-btn').forEach(b=>b.addEventListener('click',()=>{
+    state.todos[+b.dataset.idx].done=!state.todos[+b.dataset.idx].done;
+    save(); renderToday(); syncTodayToHistory();
+  }));
+  list.querySelectorAll('.del-btn').forEach(b=>b.addEventListener('click',()=>{
+    state.todos.splice(+b.dataset.del,1);
+    save(); renderToday(); syncTodayToHistory();
+  }));
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function syncTodayToHistory() {
+  const p=todayPct();
+  if(p!==null) history[todayKey]=p; else delete history[todayKey];
+  saveHist(); renderWeek(); renderMonth();
+}
+
+function renderWeek() {
+  const days=['Mo','Di','Mi','Do','Fr','Sa','So'];
+  const today=new Date(); const dow=(today.getDay()+6)%7;
+  const grid=document.getElementById('week-grid'); grid.innerHTML='';
+  let total=0,count=0;
+  for(let i=0;i<7;i++){
+    const d=new Date(today); d.setDate(today.getDate()-dow+i);
+    const key=d.toDateString(); const isTd=key===todayKey;
+    const pct=history[key]??( isTd ? todayPct() : null);
+    const hasPct=pct!==null;
+    if(hasPct){total+=pct;count++;}
+    const barH=hasPct?Math.max(4,Math.round(pct*0.8)):0;
+    const cell=document.createElement('div');
+    cell.className='day-cell'+(isTd?' today':'');
+    cell.innerHTML=`
+      <div class="day-name">${days[i]}</div>
+      <div class="day-bar-wrap">
+        <div class="day-bar-inner" style="height:${barH}px;background:${hasPct?pctColor(pct):'transparent'}"></div>
+      </div>
+      <div class="day-pct">${hasPct?pct+'%':'-'}</div>
+    `;
+    grid.appendChild(cell);
+  }
+  const avg=count?Math.round(total/count):null;
+  document.getElementById('week-avg').textContent=avg!==null?avg+'%':'–';
+
+  const wStart=new Date(today); wStart.setDate(today.getDate()-dow);
+  const wEntries=Object.entries(history).filter(([k])=>{ const d=new Date(k); return d>=wStart&&d<=today; });
+  const prodDays=wEntries.filter(([,v])=>v>=80).length;
+  const bestDay=wEntries.length?Math.max(...wEntries.map(([,v])=>v)):null;
+  document.getElementById('week-summary').innerHTML=`
+    <div class="period-row"><span class="period-label">Tage mit Einträgen</span><span class="period-val">${count}</span></div>
+    <div class="period-row"><span class="period-label">Produktive Tage (≥80%)</span><span class="period-val">${prodDays} / ${count}</span></div>
+    <div class="period-row"><span class="period-label">Bester Tag</span><span class="period-val">${bestDay!==null?bestDay+'%':'–'}</span></div>
+    <div class="period-row"><span class="period-label">Ø Produktivität</span><span class="period-val">${avg!==null?avg+'%':'–'}</span></div>
+  `;
+}
+
+function renderMonth() {
+  const today=new Date(); const year=today.getFullYear(),month=today.getMonth();
+  document.getElementById('month-name-lbl').textContent=today.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  const firstDay=new Date(year,month,1);
+  const startDow=(firstDay.getDay()+6)%7;
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const grid=document.getElementById('month-grid'); grid.innerHTML='';
+  for(let i=0;i<startDow;i++){
+    const e=document.createElement('div'); e.style.aspectRatio='1'; grid.appendChild(e);
+  }
+  let total=0,count=0,perfect=0,prodDays=0;
+  for(let day=1;day<=daysInMonth;day++){
+    const date=new Date(year,month,day); const key=date.toDateString();
+    const isTd=key===todayKey; const future=date>today&&!isTd;
+    const pct=history[key]??(isTd?todayPct():null);
+    const cell=document.createElement('div');
+    cell.className='month-day'+(isTd?' today-cell':'');
+    if(future){ cell.classList.add('future'); cell.textContent=day; }
+    else if(pct!==null){ cell.classList.add('has-data'); cell.style.background=pctColor(pct); cell.textContent=day; total+=pct; count++; if(pct===100)perfect++; if(pct>=80)prodDays++; }
+    else { cell.classList.add('no-data'); cell.textContent=day; }
+    cell.title=pct!==null?day+'. → '+pct+'%':day+'. (kein Eintrag)';
+    grid.appendChild(cell);
+  }
+  const avg=count?Math.round(total/count):null;
+  document.getElementById('month-avg').textContent=avg!==null?avg+'%':'–';
+  document.getElementById('month-summary').innerHTML=`
+    <div class="period-row"><span class="period-label">Tage mit Einträgen</span><span class="period-val">${count}</span></div>
+    <div class="period-row"><span class="period-label">Produktive Tage (≥80%)</span><span class="period-val">${prodDays}</span></div>
+    <div class="period-row"><span class="period-label">Ø Produktivität</span><span class="period-val">${avg!==null?avg+'%':'–'}</span></div>
+    <div class="period-row"><span class="period-label">100%-Tage 🏆</span><span class="period-val">${perfect}</span></div>
+  `;
+}
+
+function addTodo() {
+  const inp=document.getElementById('task-input');
+  const prio=document.getElementById('prio-select').value;
+  const text=inp.value.trim();
+  if(!text){inp.focus();return;}
+  state.todos.push({text,prio,done:false,id:Date.now()});
+  inp.value=''; save(); renderToday(); syncTodayToHistory(); inp.focus();
+}
+document.getElementById('add-btn').addEventListener('click',addTodo);
+document.getElementById('task-input').addEventListener('keydown',e=>{if(e.key==='Enter')addTodo();});
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-'+tab.dataset.tab).classList.add('active');
+  });
+});
+
+function updateNotifBtn() {
+  const btn=document.getElementById('notif-btn');
+  if(notifOn){btn.classList.add('on');document.getElementById('notif-label').textContent='Alarm an';}
+  else{btn.classList.remove('on');document.getElementById('notif-label').textContent='Alarm aus';}
+}
+
+document.getElementById('notif-btn').addEventListener('click',async()=>{
+  if(!('Notification' in window)){alert('Benachrichtigungen werden nicht unterstützt.');return;}
+  if(!notifOn){
+    const perm=await Notification.requestPermission();
+    if(perm==='granted'){
+      notifOn=true; localStorage.setItem(NOTIF_KEY,'1');
+      scheduleNotifs();
+      new Notification('🏆 Champ-Modus aktiviert!',{body:'Du bekommst jetzt Erinnerungen für offene Aufgaben.',icon:'icon-192.png'});
+    } else { alert('Bitte Benachrichtigungen im Browser erlauben.'); return; }
+  } else { notifOn=false; localStorage.setItem(NOTIF_KEY,'0'); }
+  updateNotifBtn();
+});
+
+function scheduleNotifs() {
+  if(!notifOn||Notification.permission!=='granted') return;
+  const fire=()=>{
+    const open=state.todos.filter(t=>!t.done);
+    if(open.length>0){
+      const msg=motiveMsgs[Math.floor(Math.random()*motiveMsgs.length)];
+      new Notification('⚡ '+open.length+' Aufgabe(n) offen!',{body:msg,icon:'icon-192.png'});
+    }
+  };
+  setTimeout(()=>{ fire(); setInterval(fire, 2*60*60*1000); }, 8000);
+}
+
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+updateNotifBtn();
+if(notifOn&&Notification.permission==='granted') scheduleNotifs();
+renderToday(); renderWeek(); renderMonth(); syncTodayToHistory();
+</script>
+</body>
+</html>
